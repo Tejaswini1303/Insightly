@@ -8,7 +8,8 @@ export const getTasks = async (req, res) => {
   try {
     const tasks = await Task.find({ isActive: true }).limit(10);
     const completedTasks = await UserTask.find({ user: req.user._id, status: "completed" }).distinct("task");
-    const availableTasks = tasks.filter((task) => !completedTasks.includes(task._id));
+    const completedTaskIds = new Set(completedTasks.map((taskId) => taskId.toString()));
+    const availableTasks = tasks.filter((task) => !completedTaskIds.has(task._id.toString()));
     res.json(availableTasks);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -32,6 +33,11 @@ export const submitTask = async (req, res) => {
     const task = await Task.findById(req.params.id);
     if (!task) return res.status(404).json({ message: "Task not found" });
     const { answers } = req.body;
+    const existingSubmission = await UserTask.findOne({ user: req.user._id, task: task._id });
+    if (existingSubmission) {
+      return res.status(400).json({ message: "Task already completed" });
+    }
+
     await UserTask.create({
       user: req.user._id,
       task: task._id,

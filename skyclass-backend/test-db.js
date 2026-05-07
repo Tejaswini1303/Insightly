@@ -4,7 +4,6 @@ dotenv.config();
 
 const testConnection = async () => {
   console.log("Testing MongoDB Atlas connection...");
-  console.log("Connection string:", process.env.MONGODB_URI?.substring(0, 60) + "...");
   
   try {
     await mongoose.connect(process.env.MONGODB_URI);

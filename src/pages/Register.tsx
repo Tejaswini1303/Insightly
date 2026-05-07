@@ -1,30 +1,49 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FiUser, FiMail, FiLock, FiEye, FiEyeOff, FiArrowRight } from "react-icons/fi";
-import toast from 'react-hot-toast';
+import { FiUser, FiMail, FiLock, FiEye, FiEyeOff } from "react-icons/fi";
+import toast from "react-hot-toast";
+import { getApiErrorMessage } from "../api/client";
+import { register } from "../api/endpoints";
+import { useAuth } from "../auth/useAuth";
 
 const Register = () => {
   const navigate = useNavigate();
+  const { saveSession } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({ name: "", email: "", password: "", confirmPassword: "" });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || !formData.email || !formData.password) {
-      toast.error('Please fill in all fields');
+      toast.error("Please fill in all fields");
       return;
     }
     if (formData.password !== formData.confirmPassword) {
-      toast.error('Passwords do not match');
+      toast.error("Passwords do not match");
       return;
     }
     if (formData.password.length < 6) {
-      toast.error('Password must be at least 6 characters');
+      toast.error("Password must be at least 6 characters");
       return;
     }
-    toast.success('Account created successfully! Welcome to Insightly!');
-    navigate("/dashboard");
+
+    try {
+      setIsSubmitting(true);
+      const user = await register({
+        name: formData.name,
+        email: formData.email,
+        password: formData.password,
+      });
+      saveSession(user);
+      toast.success("Account created successfully. Welcome to Insightly!");
+      navigate("/dashboard", { replace: true });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -127,9 +146,10 @@ const Register = () => {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               type="submit"
+              disabled={isSubmitting}
               className="w-full bg-gradient-to-r from-yellow-400 to-pink-500 text-white py-3 rounded-xl font-semibold hover:shadow-lg transition"
             >
-              Create Account
+              {isSubmitting ? "Creating account..." : "Create Account"}
             </motion.button>
           </form>
 
@@ -145,23 +165,8 @@ const Register = () => {
             </p>
           </div>
 
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-white/20"></div>
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-transparent text-gray-400">Sign up with</span>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <button className="bg-white/5 border border-white/20 rounded-xl py-2 text-white hover:bg-white/10 transition">
-              Google
-            </button>
-            <button className="bg-white/5 border border-white/20 rounded-xl py-2 text-white hover:bg-white/10 transition">
-              Facebook
-            </button>
-          </div>
+
         </div>
       </motion.div>
     </div>

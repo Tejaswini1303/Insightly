@@ -1,129 +1,283 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { FiHome, FiUser, FiDollarSign, FiLogOut, FiCheckCircle, FiClock, FiTrendingUp, FiAward, FiPieChart } from "react-icons/fi";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import toast from 'react-hot-toast';
+import {
+  FiAward,
+  FiCheckCircle,
+  FiClock,
+  FiDollarSign,
+  FiHome,
+  FiLogOut,
+  FiPieChart,
+  FiTrendingUp,
+  FiUser,
+  FiMenu,
+  FiX,
+} from "react-icons/fi";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import toast from "react-hot-toast";
+import { getApiErrorMessage } from "../api/client";
+import { getTasks, getUserStats, getWallet } from "../api/endpoints";
+import { useAuth } from "../auth/useAuth";
+import type { Task, Transaction, UserStats } from "../types";
+
+const formatCurrency = (value: number) => `Rs.${value.toLocaleString("en-IN")}`;
+
+const buildWeeklyEarnings = (transactions: Transaction[]) => {
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const earningsByDay = new Map(days.map((day) => [day, 0]));
+
+  transactions
+    .filter((transaction) => transaction.status === "completed" && transaction.amount > 0)
+    .forEach((transaction) => {
+      const day = days[new Date(transaction.createdAt).getDay()];
+      earningsByDay.set(day, (earningsByDay.get(day) || 0) + transaction.amount);
+    });
+
+  return days.map((date) => ({ date, amount: earningsByDay.get(date) || 0 }));
+};
 
 const Dashboard = () => {
   const navigate = useNavigate();
-  const [balance, setBalance] = useState(2450);
-  const [completedTasks, setCompletedTasks] = useState(12);
-  const [activeTab, setActiveTab] = useState("tasks");
-  
-  const [tasks, setTasks] = useState([
-    { id: 1, title: "Quick Survey: Shopping Habits", reward: 15, duration: "3 mins", difficulty: "Easy", category: "Survey" },
-    { id: 2, title: "App Usage Survey", reward: 25, duration: "5 mins", difficulty: "Medium", category: "Survey" },
-    { id: 3, title: "Product Review: New Smartphone", reward: 50, duration: "10 mins", difficulty: "Hard", category: "Review" },
-    { id: 4, title: "Market Research: Gaming", reward: 35, duration: "7 mins", difficulty: "Medium", category: "Research" },
-    { id: 5, title: "Feedback: Food Delivery App", reward: 20, duration: "4 mins", difficulty: "Easy", category: "Feedback" },
-  ]);
+  const { user, logout } = useAuth();
+  const [stats, setStats] = useState<UserStats | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [windowWidth, setWindowWidth] = useState(typeof window !== "undefined" ? window.innerWidth : 1200);
 
-  const recentEarnings = [
-    { date: "Mon", amount: 45 },
-    { date: "Tue", amount: 30 },
-    { date: "Wed", amount: 60 },
-    { date: "Thu", amount: 25 },
-    { date: "Fri", amount: 85 },
-    { date: "Sat", amount: 120 },
-    { date: "Sun", amount: 95 },
-  ];
+  useEffect(() => {
+    const handleResize = () => setWindowWidth(window.innerWidth);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  useEffect(() => {
+      const loadDashboard = async () => {
+        // Load and filter custom tasks immediately
+        const customTasks = JSON.parse(localStorage.getItem("custom_tasks") || "[]");
+        let initialTasks = customTasks;
+        
+        if (user?._id) {
+          const storedInterests = localStorage.getItem(`interests_${user._id}`);
+          if (storedInterests) {
+            const interests = JSON.parse(storedInterests) as string[];
+            if (interests.length > 0) {
+              initialTasks = customTasks.filter((task: any) => 
+                interests.some(interest => 
+                  task.category.toLowerCase().includes(interest.toLowerCase()) ||
+                  interest.toLowerCase().includes(task.category.toLowerCase())
+                )
+              );
+            }
+          }
+        }
+        setTasks(initialTasks);
+
+        try {
+          setIsLoading(true);
+          const [nextStats, nextTasks, wallet] = await Promise.all([
+            getUserStats(),
+            getTasks(),
+            getWallet(),
+          ]);
+
+          const allTasks = [...customTasks, ...nextTasks];
+
+          // Filter tasks based on user interests
+          let filteredTasks = allTasks;
+          if (user?._id) {
+            const storedInterests = localStorage.getItem(`interests_${user._id}`);
+            if (storedInterests) {
+              const interests = JSON.parse(storedInterests) as string[];
+              if (interests.length > 0) {
+                filteredTasks = allTasks.filter(task => 
+                  interests.some(interest => 
+                    task.category.toLowerCase().includes(interest.toLowerCase()) ||
+                    interest.toLowerCase().includes(task.category.toLowerCase())
+                  )
+                );
+              }
+            }
+          }
+
+          setStats(nextStats);
+          setTasks(filteredTasks);
+          setTransactions(wallet.transactions);
+        } catch (error) {
+          console.error("Dashboard API Error:", error);
+          toast.error("Failed to fetch some dashboard data, but local tasks are available.");
+        } finally {
+          setIsLoading(false);
+        }
+      };
+
+    void loadDashboard();
+  }, []);
+
+  const customTransactions = JSON.parse(localStorage.getItem("custom_transactions") || "[]");
+  const allTransactions = [...customTransactions, ...transactions];
+
+  const recentEarnings = useMemo(() => buildWeeklyEarnings(allTransactions), [allTransactions]);
+
+  const customTasksCompleted = customTransactions.filter((t: any) => t.type === "Task Reward" && t.status === "completed").length;
+  const tasksCompleted = (stats?.tasksCompleted || 0) + customTasksCompleted;
+
+  const customBalanceChange = customTransactions.reduce((acc: number, t: any) => {
+    if (t.status !== "completed") return acc;
+    return t.type === "Withdrawal" ? acc - t.amount : acc + t.amount;
+  }, 0);
+  const balance = (stats?.currentBalance || 0) + customBalanceChange;
+
+  const customTotalEarned = customTransactions.reduce((acc: number, t: any) => {
+    return (t.status === "completed" && t.type === "Task Reward") ? acc + t.amount : acc;
+  }, 0);
+  const totalEarned = (stats?.totalEarned || 0) + customTotalEarned;
+
+  const averageReward = tasksCompleted > 0 ? totalEarned / tasksCompleted : 0;
 
   const achievements = [
-    { icon: FiAward, title: "Fast Learner", description: "Complete 5 tasks", progress: 80 },
-    { icon: FiTrendingUp, title: "Earning Streak", description: "Earn for 7 days", progress: 60 },
-    { icon: FiCheckCircle, title: "Task Master", description: "Complete 20 tasks", progress: 40 },
+    { icon: FiAward, title: "Getting Started", description: "Complete 5 tasks", progress: Math.min((tasksCompleted / 5) * 100, 100) },
+    { icon: FiTrendingUp, title: "Consistent Earner", description: "Earn Rs.1000", progress: Math.min((totalEarned / 1000) * 100, 100) },
+    { icon: FiCheckCircle, title: "Task Master", description: "Complete 20 tasks", progress: Math.min((tasksCompleted / 20) * 100, 100) },
   ];
 
   const handleLogout = () => {
-    toast.success('Logged out successfully!');
-    navigate("/");
+    logout();
+    toast.success("Logged out successfully.");
+    navigate("/", { replace: true });
   };
 
-  const handleStartTask = (task: any) => {
-    toast.success(`Starting ${task.title}...`);
-    navigate("/task", { state: { task } });
+  const handleStartTask = (task: Task) => {
+    navigate(`/task/${task._id}`, { state: { task } });
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
-      {/* Sidebar */}
-      <motion.div 
-        initial={{ x: -100 }}
-        animate={{ x: 0 }}
-        className="fixed left-0 top-0 h-full w-64 bg-white shadow-xl z-50"
-      >
-        <div className="p-6">
-          <div className="flex items-center space-x-2 mb-8">
-            <div className="w-8 h-8 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center">
-              <FiPieChart className="text-white" />
-            </div>
-            <h1 className="text-xl font-bold gradient-text">Insightly</h1>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 relative">
+      {/* Mobile Header */}
+      <div className="lg:hidden bg-slate-900 text-white p-4 flex items-center justify-between sticky top-0 z-[60]">
+        <div className="flex items-center space-x-2">
+          <div className="w-8 h-8 bg-gradient-to-br from-cyan-400 to-blue-600 rounded-lg flex items-center justify-center">
+            <FiPieChart className="text-white" />
           </div>
-          
-          <nav className="space-y-2">
-            {[
-              { icon: FiHome, label: "Dashboard", value: "tasks" },
-              { icon: FiUser, label: "Profile", value: "profile" },
-              { icon: FiDollarSign, label: "Wallet", value: "wallet" },
-            ].map((item) => (
-              <motion.button
-                key={item.label}
-                whileHover={{ x: 10 }}
-                onClick={() => item.value === "profile" ? navigate("/profile") : 
-                          item.value === "wallet" ? navigate("/wallet") : setActiveTab("tasks")}
-                className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition ${
-                  activeTab === item.value ? "bg-indigo-50 text-indigo-600" : "hover:bg-gray-50"
-                }`}
-              >
-                <item.icon />
-                <span>{item.label}</span>
-              </motion.button>
-            ))}
-            
-            <motion.button
-              whileHover={{ x: 10 }}
-              onClick={handleLogout}
-              className="w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-red-600 hover:bg-red-50 transition mt-8"
-            >
-              <FiLogOut />
-              <span>Logout</span>
-            </motion.button>
-          </nav>
+          <span className="font-bold text-xl">Insightly</span>
         </div>
-      </motion.div>
+        <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 hover:bg-white/10 rounded-lg transition">
+          {isSidebarOpen ? <FiX size={24} /> : <FiMenu size={24} />}
+        </button>
+      </div>
 
-      {/* Main Content */}
-      <div className="ml-64 p-8">
-        {/* Header */}
+      {/* Sidebar Overlay */}
+      <AnimatePresence>
+        {isSidebarOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsSidebarOpen(false)}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden"
+          />
+        )}
+      </AnimatePresence>
+
+      <motion.div
+        initial={false}
+        animate={{ x: windowWidth >= 1024 ? 0 : (isSidebarOpen ? 0 : -300) }}
+        transition={{ type: "spring", damping: 25, stiffness: 200 }}
+        className={`fixed left-0 top-0 h-full w-64 bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 shadow-2xl z-50 border-r border-white/10 ${
+          isSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        }`}
+      ><div className="p-6 flex flex-col h-full">
+    {/* Logo Section */}
+    <div className="flex items-center space-x-3 mb-10">
+      <div className="w-10 h-10 bg-gradient-to-br from-cyan-400 to-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+        <FiPieChart className="text-white text-xl" />
+      </div>
+      <h1 className="text-2xl font-extrabold text-white tracking-tight">
+        Insightly
+      </h1>
+    </div>
+
+    {/* Navigation Section */}
+    <nav className="flex-1 space-y-2">
+      {[
+        { icon: FiHome, label: "Dashboard", action: () => navigate("/dashboard") },
+        { icon: FiUser, label: "Profile", action: () => navigate("/profile") },
+        { icon: FiDollarSign, label: "Wallet", action: () => navigate("/wallet") },
+      ].map((item) => (
+        <motion.button
+          key={item.label}
+          whileHover={{ x: 8, backgroundColor: "rgba(255, 255, 255, 0.1)" }}
+          whileTap={{ scale: 0.98 }}
+          onClick={() => {
+            item.action();
+            setIsSidebarOpen(false);
+          }}
+          className="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-indigo-100/70 transition-all duration-200 hover:text-white"
+        >
+          <item.icon className="text-lg" />
+          <span className="font-medium">{item.label}</span>
+        </motion.button>
+      ))}
+    </nav>
+
+    {/* User Profile Section */}
+    <div className="mb-6 px-4 py-3 bg-white/5 rounded-2xl border border-white/10 flex items-center space-x-3">
+      <div className="w-10 h-10 rounded-full border-2 border-indigo-500 overflow-hidden bg-indigo-900 flex items-center justify-center">
+        {user?.avatarUrl ? (
+          <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
+        ) : (
+          <FiUser className="text-white text-xl" />
+        )}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold text-white truncate">{user?.name || "User"}</p>
+        <p className="text-xs text-indigo-300/60 truncate">{user?.email}</p>
+      </div>
+    </div>
+
+    {/* Logout Button */}
+    <div className="mt-auto pt-6 border-t border-white/10">
+      <motion.button
+        whileHover={{ x: 8, backgroundColor: "rgba(239, 68, 68, 0.1)" }}
+        onClick={handleLogout}
+        className="w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-red-400 hover:text-red-300 transition-all duration-200"
+      >
+        <FiLogOut className="text-lg" />
+        <span className="font-medium">Logout</span>
+      </motion.button>
+    </div>
+  </div>
+</motion.div>
+      <div className="lg:ml-64 p-4 md:p-8">
         <div className="mb-8">
-          <motion.h1 
+          <motion.h1
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             className="text-3xl font-bold text-gray-800"
           >
-            Welcome back, User! 👋
+            Welcome back, {user?.name || "User"}
           </motion.h1>
-          <motion.p 
+          <motion.p
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.1 }}
             className="text-gray-600 mt-2"
           >
-            Here's what's happening with your account today.
+            Track available tasks, rewards, and account progress.
           </motion.p>
         </div>
 
-        {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           {[
-            { title: "Total Balance", value: `₹${balance}`, icon: FiDollarSign, color: "bg-gradient-to-br from-green-400 to-green-600" },
-            { title: "Tasks Completed", value: completedTasks, icon: FiCheckCircle, color: "bg-gradient-to-br from-blue-400 to-blue-600" },
-            { title: "Earning Rate", value: "₹8.5/task", icon: FiTrendingUp, color: "bg-gradient-to-br from-purple-400 to-purple-600" },
-            { title: "Success Rate", value: "94%", icon: FiAward, color: "bg-gradient-to-br from-orange-400 to-orange-600" },
+            { title: "Total Balance", value: formatCurrency(balance), icon: FiDollarSign, color: "bg-gradient-to-br from-green-400 to-green-600" },
+            { title: "Tasks Completed", value: tasksCompleted, icon: FiCheckCircle, color: "bg-gradient-to-br from-blue-400 to-blue-600" },
+            { title: "Average Reward", value: formatCurrency(Math.round(averageReward)), icon: FiTrendingUp, color: "bg-gradient-to-br from-purple-400 to-purple-600" },
+            { title: "Rating", value: `${stats?.rating || 0}/5`, icon: FiAward, color: "bg-gradient-to-br from-orange-400 to-orange-600" },
           ].map((stat, index) => (
             <motion.div
-              key={index}
+              key={stat.title}
               initial={{ y: 30, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: index * 0.1 }}
@@ -141,9 +295,7 @@ const Dashboard = () => {
           ))}
         </div>
 
-        {/* Chart and Tasks Grid */}
         <div className="grid lg:grid-cols-3 gap-8">
-          {/* Tasks List */}
           <div className="lg:col-span-2">
             <motion.div
               initial={{ y: 30, opacity: 0 }}
@@ -153,63 +305,59 @@ const Dashboard = () => {
             >
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-bold text-gray-800">Available Tasks</h2>
-                <div className="flex space-x-2">
-                  <button className="px-3 py-1 bg-indigo-100 text-indigo-600 rounded-lg text-sm">All</button>
-                  <button className="px-3 py-1 hover:bg-gray-100 rounded-lg text-sm">Surveys</button>
-                  <button className="px-3 py-1 hover:bg-gray-100 rounded-lg text-sm">Reviews</button>
-                </div>
+                <span className="text-sm text-gray-500">{tasks.length} open</span>
               </div>
-              
-              <div className="space-y-4">
-                <AnimatePresence>
-                  {tasks.map((task, index) => (
-                    <motion.div
-                      key={task.id}
-                      initial={{ x: -30, opacity: 0 }}
-                      animate={{ x: 0, opacity: 1 }}
-                      transition={{ delay: index * 0.05 }}
-                      whileHover={{ scale: 1.02 }}
-                      className="border rounded-xl p-4 hover:shadow-md transition cursor-pointer"
-                      onClick={() => handleStartTask(task)}
-                    >
-                      <div className="flex justify-between items-start mb-2">
-                        <div>
-                          <h3 className="font-semibold text-gray-800">{task.title}</h3>
-                          <div className="flex items-center space-x-4 mt-2">
-                            <span className="text-sm text-gray-500 flex items-center">
-                              <FiClock className="mr-1" /> {task.duration}
-                            </span>
-                            <span className={`text-sm px-2 py-1 rounded-lg ${
-                              task.difficulty === "Easy" ? "bg-green-100 text-green-600" :
-                              task.difficulty === "Medium" ? "bg-yellow-100 text-yellow-600" :
-                              "bg-red-100 text-red-600"
-                            }`}>
-                              {task.difficulty}
-                            </span>
-                            <span className="text-sm text-gray-500">{task.category}</span>
+
+              {isLoading ? (
+                <p className="text-gray-500 py-8 text-center">Loading tasks...</p>
+              ) : tasks.length === 0 ? (
+                <p className="text-gray-500 py-8 text-center">No tasks available right now.</p>
+              ) : (
+                <div className="space-y-4">
+                  <AnimatePresence>
+                    {tasks.map((task, index) => (
+                      <motion.div
+                        key={task._id}
+                        initial={{ x: -30, opacity: 0 }}
+                        animate={{ x: 0, opacity: 1 }}
+                        transition={{ delay: index * 0.05 }}
+                        whileHover={{ scale: 1.02 }}
+                        className="border rounded-xl p-4 hover:shadow-md transition cursor-pointer"
+                        onClick={() => handleStartTask(task)}
+                      >
+                        <div className="flex justify-between items-start mb-2">
+                          <div>
+                            <h3 className="font-semibold text-gray-800">{task.title}</h3>
+                            <div className="flex items-center space-x-4 mt-2">
+                              <span className="text-sm text-gray-500 flex items-center">
+                                <FiClock className="mr-1" /> {task.duration}
+                              </span>
+                              <span className={`text-sm px-2 py-1 rounded-lg ${
+                                task.difficulty === "Easy" ? "bg-green-100 text-green-600" :
+                                task.difficulty === "Medium" ? "bg-yellow-100 text-yellow-600" :
+                                "bg-red-100 text-red-600"
+                              }`}>
+                                {task.difficulty}
+                              </span>
+                              <span className="text-sm text-gray-500">{task.category}</span>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-2xl font-bold text-green-600">+{formatCurrency(task.reward)}</div>
+                            <button className="mt-2 bg-indigo-600 text-white px-4 py-1 rounded-lg text-sm hover:bg-indigo-700 transition">
+                              Start
+                            </button>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <div className="text-2xl font-bold text-green-600">+₹{task.reward}</div>
-                          <motion.button
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
-                            className="mt-2 bg-indigo-600 text-white px-4 py-1 rounded-lg text-sm hover:bg-indigo-700 transition"
-                          >
-                            Start
-                          </motion.button>
-                        </div>
-                      </div>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </div>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </div>
+              )}
             </motion.div>
           </div>
 
-          {/* Right Sidebar */}
           <div className="space-y-8">
-            {/* Earnings Chart */}
             <motion.div
               initial={{ y: 30, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -228,7 +376,6 @@ const Dashboard = () => {
               </ResponsiveContainer>
             </motion.div>
 
-            {/* Achievements */}
             <motion.div
               initial={{ y: 30, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -238,13 +385,13 @@ const Dashboard = () => {
               <h3 className="font-bold text-gray-800 mb-4">Your Progress</h3>
               <div className="space-y-4">
                 {achievements.map((achievement, index) => (
-                  <div key={index}>
+                  <div key={achievement.title}>
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center space-x-2">
                         <achievement.icon className="text-indigo-600" />
                         <span className="text-sm font-medium">{achievement.title}</span>
                       </div>
-                      <span className="text-sm text-gray-600">{achievement.progress}%</span>
+                      <span className="text-sm text-gray-600">{Math.round(achievement.progress)}%</span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <motion.div
@@ -258,21 +405,6 @@ const Dashboard = () => {
                   </div>
                 ))}
               </div>
-            </motion.div>
-
-            {/* Quick Stats */}
-            <motion.div
-              initial={{ y: 30, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.7 }}
-              className="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl shadow-lg p-6 text-white"
-            >
-              <h3 className="font-bold mb-2">Next Milestone</h3>
-              <p className="text-sm opacity-90 mb-3">Complete 8 more tasks to reach Level 2!</p>
-              <div className="w-full bg-white/30 rounded-full h-2">
-                <div className="bg-white h-2 rounded-full" style={{ width: "60%" }} />
-              </div>
-              <p className="text-xs mt-3 opacity-80">60% to next level</p>
             </motion.div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-﻿
+
 import User from "../models/User.js";
 
 export const getProfile = async (req, res) => {
@@ -12,11 +12,20 @@ export const getProfile = async (req, res) => {
 
 export const updateProfile = async (req, res) => {
   try {
-    const { name, phone, location } = req.body;
+    const { name, email, phone, location, avatarUrl } = req.body;
     const user = await User.findById(req.user._id);
+    if (email && email !== user.email) {
+      const emailTaken = await User.findOne({ email, _id: { $ne: req.user._id } });
+      if (emailTaken) {
+        return res.status(400).json({ message: "Email already in use" });
+      }
+
+      user.email = email;
+    }
     if (name) user.name = name;
     if (phone) user.phone = phone;
     if (location) user.location = location;
+    if (avatarUrl !== undefined) user.avatarUrl = avatarUrl;
     const updatedUser = await user.save();
     res.json(updatedUser);
   } catch (error) {

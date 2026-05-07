@@ -6,29 +6,26 @@ const LandingPage = () => {
   const navigate = useNavigate();
 
   const features = [
-    { icon: FiTrendingUp, title: "Smart Targeting", desc: "AI-powered task matching based on your interests" },
-    { icon: FiShield, title: "Secure Payments", desc: "Instant UPI withdrawals with bank-level security" },
-    { icon: FiAward, title: "Reward Points", desc: "Earn bonus points and unlock exclusive perks" },
+    { icon: FiTrendingUp, title: "Smart Targeting", desc: "Task matching based on your profile and activity" },
+    { icon: FiShield, title: "Secure Access", desc: "JWT authentication protects dashboard and wallet access" },
+    { icon: FiAward, title: "Reward Tracking", desc: "Completed tasks update your wallet and profile progress" },
   ];
 
   const stats = [
-    { number: "50K+", label: "Active Users", icon: FiUsers },
-    { number: "₹2Cr+", label: "Total Payout", icon: FiAward },
-    { number: "24/7", label: "Support", icon: FiClock },
+    { number: "JWT", label: "Secure Sessions", icon: FiUsers },
+    { number: "Admin", label: "Task Controls", icon: FiAward },
+    { number: "Live", label: "Wallet Updates", icon: FiClock },
   ];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-800 text-white overflow-hidden">
-      
-      {/* Animated Background */}
       <div className="absolute inset-0 overflow-hidden">
         <div className="absolute w-96 h-96 bg-indigo-500 rounded-full blur-3xl opacity-20 animate-float top-20 left-10"></div>
-        <div className="absolute w-96 h-96 bg-purple-500 rounded-full blur-3xl opacity-20 animate-float bottom-20 right-10" style={{ animationDelay: '2s' }}></div>
-        <div className="absolute w-96 h-96 bg-pink-500 rounded-full blur-3xl opacity-20 animate-float top-1/2 left-1/2 transform -translate-x-1/2" style={{ animationDelay: '4s' }}></div>
+        <div className="absolute w-96 h-96 bg-purple-500 rounded-full blur-3xl opacity-20 animate-float bottom-20 right-10" style={{ animationDelay: "2s" }}></div>
+        <div className="absolute w-96 h-96 bg-pink-500 rounded-full blur-3xl opacity-20 animate-float top-1/2 left-1/2 transform -translate-x-1/2" style={{ animationDelay: "4s" }}></div>
       </div>
 
-      {/* Navbar */}
-      <motion.nav 
+      <motion.nav
         initial={{ y: -100 }}
         animate={{ y: 0 }}
         transition={{ duration: 0.5 }}
@@ -42,13 +39,13 @@ const LandingPage = () => {
             Insightly
           </h1>
         </div>
-        
+
         <div className="hidden md:flex space-x-8">
           <a href="#features" className="hover:text-yellow-300 transition">Features</a>
           <a href="#stats" className="hover:text-yellow-300 transition">Stats</a>
         </div>
 
-        <motion.button 
+        <motion.button
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           onClick={() => navigate("/login")}
@@ -58,7 +55,6 @@ const LandingPage = () => {
         </motion.button>
       </motion.nav>
 
-      {/* Hero Section */}
       <div className="relative z-10 max-w-7xl mx-auto px-6 pt-20 pb-32">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
           <motion.div
@@ -70,18 +66,18 @@ const LandingPage = () => {
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
               <span className="text-sm">Now accepting new users</span>
             </div>
-            
+
             <h1 className="text-5xl md:text-7xl font-bold mb-6 leading-tight">
               Turn Your Opinions Into{" "}
               <span className="bg-gradient-to-r from-yellow-400 to-pink-500 bg-clip-text text-transparent">
                 Real Earnings
               </span>
             </h1>
-            
+
             <p className="text-lg text-gray-300 mb-8 max-w-lg">
-              Join 50,000+ users earning money by sharing their thoughts. Complete tasks, participate in surveys, and get paid instantly.
+              Earn rewards by completing assigned tasks and surveys. Sign in to view live tasks, wallet balance, and profile progress.
             </p>
-            
+
             <div className="flex flex-col sm:flex-row gap-4">
               <motion.button
                 whileHover={{ scale: 1.05 }}
@@ -92,7 +88,6 @@ const LandingPage = () => {
                 <span>Start Earning</span>
                 <FiArrowRight />
               </motion.button>
-              
             </div>
           </motion.div>
 
@@ -106,15 +101,15 @@ const LandingPage = () => {
               <div className="space-y-4">
                 <div className="flex justify-between items-center p-4 bg-white/5 rounded-xl">
                   <span>Quick Survey</span>
-                  <span className="text-green-400">+₹10</span>
+                  <span className="text-green-400">+Rs.10</span>
                 </div>
                 <div className="flex justify-between items-center p-4 bg-white/5 rounded-xl">
                   <span>Product Review</span>
-                  <span className="text-green-400">+₹25</span>
+                  <span className="text-green-400">+Rs.25</span>
                 </div>
                 <div className="flex justify-between items-center p-4 bg-white/5 rounded-xl">
                   <span>Market Research</span>
-                  <span className="text-green-400">+₹50</span>
+                  <span className="text-green-400">+Rs.50</span>
                 </div>
               </div>
             </div>
@@ -122,13 +117,12 @@ const LandingPage = () => {
         </div>
       </div>
 
-      {/* Stats Section */}
       <div id="stats" className="relative z-10 bg-black/20 backdrop-blur-lg py-16">
         <div className="max-w-7xl mx-auto px-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {stats.map((stat, index) => (
               <motion.div
-                key={index}
+                key={stat.label}
                 initial={{ y: 50, opacity: 0 }}
                 whileInView={{ y: 0, opacity: 1 }}
                 transition={{ delay: index * 0.1 }}
@@ -143,7 +137,6 @@ const LandingPage = () => {
         </div>
       </div>
 
-      {/* Features Section */}
       <div id="features" className="relative z-10 py-24">
         <div className="max-w-7xl mx-auto px-6">
           <motion.div
@@ -153,14 +146,14 @@ const LandingPage = () => {
           >
             <h2 className="text-4xl font-bold mb-4">Why Choose Insightly?</h2>
             <p className="text-gray-300 max-w-2xl mx-auto">
-              We've built the most rewarding platform for sharing your opinions
+              A focused workspace for task rewards, wallet tracking, and profile progress.
             </p>
           </motion.div>
 
           <div className="grid md:grid-cols-3 gap-8">
             {features.map((feature, index) => (
               <motion.div
-                key={index}
+                key={feature.title}
                 initial={{ y: 50, opacity: 0 }}
                 whileInView={{ y: 0, opacity: 1 }}
                 transition={{ delay: index * 0.1 }}
@@ -176,7 +169,6 @@ const LandingPage = () => {
         </div>
       </div>
 
-      {/* CTA Section */}
       <div className="relative z-10 py-24">
         <div className="max-w-4xl mx-auto text-center px-6">
           <motion.div
@@ -186,7 +178,7 @@ const LandingPage = () => {
           >
             <h2 className="text-4xl font-bold mb-4">Ready to Start Earning?</h2>
             <p className="text-gray-300 mb-8">
-              Join thousands of users who are already making money with Insightly
+              Create an account and start working through live tasks from the dashboard.
             </p>
             <motion.button
               whileHover={{ scale: 1.05 }}
@@ -201,10 +193,9 @@ const LandingPage = () => {
         </div>
       </div>
 
-      {/* Footer */}
       <footer className="relative z-10 border-t border-white/10 py-8">
         <div className="max-w-7xl mx-auto px-6 text-center text-gray-400">
-          <p>© 2024 Insightly. All rights reserved. Made with ❤️ for earners like you.</p>
+          <p>Copyright 2024 Insightly. All rights reserved.</p>
         </div>
       </footer>
     </div>
